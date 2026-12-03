@@ -1,0 +1,148 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx,amsmath,amssymb,graphicx,booktabs,xcolor,tabularx,caption,titlesec,microtype}
+\usepackage[margin=1.5cm,top=1.4cm,bottom=1.6cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\setlength{\columnsep}{5mm}
+\captionsetup{font=footnotesize,labelfont=bf,skip=4pt}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{5pt}{2pt}
+\titlespacing*{\subsection}{0pt}{5pt}{2pt}
+\setlength{\textfloatsep}{8pt}
+
+% ====== FILL IN YOUR DETAILS HERE ======
+\newcommand{\StudentName}{Eman}
+\newcommand{\RollNo}{70177830}
+\newcommand{\Section}{A}
+\newcommand{\GitUser}{70177830-svg}
+% =======================================
+
+% figure in the column flow: \colfig{file}{width}{caption}{label}
+\newcommand{\colfig}[4]{\par\smallskip\noindent\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=#2\columnwidth]{#1}\captionof{figure}{#3}\label{#4}\end{minipage}\par\smallskip}
+\newcommand{\coltab}[1]{\par\smallskip\noindent\begin{minipage}{\columnwidth}\centering\footnotesize #1\end{minipage}\par\smallskip}
+
+\graphicspath{{./}{figs/}}
+\begin{document}
+\twocolumn[{\centering
+{\small\scshape The University of Lahore $\bullet$ Department of Intelligent Systems $\bullet$ AI-101 Introduction to Artificial Intelligence\par}
+\vspace{2pt}{\Large\bfseries Task A2: Predicting Concrete Compressive Strength\par}
+\vspace{4pt}\StudentName\quad$|$\quad Roll No.\ \RollNo\quad$|$\quad Section \Section\par
+\vspace{3pt}{\footnotesize Repository: \href{https://github.com/70177830-svg/AI101-ML-Assignment-70177830}{\color{blue}\underline{\smash{\texttt{https://github.com/70177830-svg/AI101-ML-Assignment-70177830}}}}\quad$|$\quad Instructor: Dr.\ Muhammad Awais, AI Architect\par}
+\vspace{5pt}\hrule\vspace{10pt}}]
+
+\section{Introduction}
+Concrete must be strong. People who design and check concrete need to know its strength. In this work, I predict the strength of concrete from its mix and its age. I compare three models on 1030 samples: Linear Regression, Polynomial Ridge and Random Forest. The last two models also use two new features. The main result: Random Forest had a test RMSE of 5.34\,MPa. This is 45.4\% lower than Linear Regression with the original features (9.80\,MPa).
+
+\section{Problem Statement}
+This is a regression task. The input $\mathbf{x}\in\mathbb{R}^{d}$ is one concrete sample. It has seven materials (kg per m$^3$ of mixture) and the age in days. So $d=8$, or $d=10$ with the new features. The goal is to learn $f:\mathbf{x}\mapsto y$, where $y\in\mathbb{R}$ is the compressive strength in MPa. I use scikit-learn~\cite{skl}. I measure the models with MAE, RMSE and $R^2$. For MAE and RMSE, lower is better. For $R^2$, higher is better. RMSE is the main measure because it was also used to pick the model settings.
+
+\section{Dataset Used}
+I used the Concrete Compressive Strength dataset by I-C.\ Yeh~\cite{yeh}. It is from the UCI Machine Learning Repository (CC BY 4.0 licence). I loaded the \texttt{Concrete\_Data.xls} file directly from the website. The inputs are Cement, Blast Furnace Slag, Fly Ash, Water, Superplasticizer, Coarse Aggregate, Fine Aggregate (all in kg/m$^3$) and Age (days). The target is Strength (MPa).
+
+I gave the columns short names. All 1030 rows had complete values, so I did not remove any rows. I did not remove duplicate rows or outliers. I made two new features: $\text{Water\_Cement\_Ratio}=\text{Water}/\text{Cement}$ and $\text{Log\_Age}=\ln(1+\text{Age})$.
+
+\section{Dataset Statistics}
+\coltab{\captionof{table}{Dataset statistics.}
+\begin{tabularx}{\columnwidth}{@{}Xr@{}}\toprule
+\textbf{Property} & \textbf{Value}\\\midrule
+Samples (after cleaning) & 1030\\
+Features (numeric / categorical / text) & 8 / 0 / 0\\
+Features after engineering & 10\\
+Target range (MPa) & 2.33 -- 82.60\\
+Target mean $\pm$ sd (MPa) & $35.82\pm16.71$\\
+Target median (MPa) & 34.44\\
+Missing values (\%) & 0\\
+Train / validation / test & 824 / 5-fold CV / 206\\\bottomrule
+\end{tabularx}}
+
+Table~\ref{tab:feat} shows basic facts about the original features. Correlation ($r$) shows how two values move together. Strength has a positive link with Cement ($r=0.498$), Superplasticizer (0.366) and Age (0.329). It has a negative link with Water ($-0.290$). The water--cement ratio has the strongest link ($-0.501$). The other values are Blast Slag 0.135, Fly Ash $-0.106$, Coarse Aggregate $-0.165$ and Fine Aggregate $-0.167$.
+
+\coltab{\captionof{table}{Summary of the original input features.}\label{tab:feat}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+\textbf{Feature} & \textbf{Mean} & \textbf{SD} & \textbf{Min} & \textbf{Max}\\\midrule
+Cement & 281.17 & 104.51 & 102.00 & 540.00\\
+Blast Slag & 73.90 & 86.28 & 0.00 & 359.40\\
+Fly Ash & 54.19 & 64.00 & 0.00 & 200.10\\
+Water & 181.57 & 21.36 & 121.75 & 247.00\\
+Superplasticizer & 6.20 & 5.97 & 0.00 & 32.20\\
+Coarse Aggregate & 972.92 & 77.75 & 801.00 & 1145.00\\
+Fine Aggregate & 773.58 & 80.18 & 594.00 & 992.60\\
+Age (days) & 45.66 & 63.17 & 1.00 & 365.00\\\bottomrule
+\end{tabular}}
+
+\colfig{fig_hist.png}{0.62}{Distribution of concrete compressive strength.}{fig:hist}
+\colfig{fig_cement.png}{0.62}{Cement content against compressive strength.}{fig:cem}
+\colfig{fig_age.png}{0.62}{Age against compressive strength.}{fig:age}
+
+Figure~\ref{fig:hist} shows that most samples have low to medium strength. Only a few are very strong. Figure~\ref{fig:cem} shows that strength usually goes up when cement goes up, but the points are spread out. Figure~\ref{fig:age} shows that high strength is more common at 28 days or later. The pattern is not a straight line, so I added the Log\_Age feature.
+
+\section{Methodology}
+\subsection{Learning Setting}
+This is supervised regression with three models. \textbf{Linear Regression} is the simple starting model (baseline). It uses the 8 original features. \textbf{Polynomial Ridge} can learn curved patterns. It uses 10 features, adds polynomial terms, scales them and applies ridge. \textbf{Random Forest} uses many decision trees on the same 10 features. It can also learn complex patterns. I did not train a neural or pretrained model.
+
+\subsection{Data Split Approach}
+I split the data into 80\% for training (824 samples) and 20\% for testing (206 samples), with \texttt{random\_state=42}. I did not use stratification. For the two tuned models, I used 5-fold cross-validation on the training data only, with RMSE as the score. In the ridge model, scaling and polynomial terms were fitted only on the training part of each fold. The new features are made row by row. I did not use the test data to choose settings. I did not check for duplicate rows, so the same sample may be in both training and test data. I studied correlations on the full dataset.
+
+\subsection{Parameter Settings}
+\coltab{\captionof{table}{Hyperparameter settings.}
+\begin{tabularx}{\columnwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.27\columnwidth}@{}}\toprule
+\textbf{Model} & \textbf{Search space} & \textbf{Selected}\\\midrule
+Linear Reg. & No search & Defaults\\\addlinespace
+Poly.\ Ridge & degree $\in\{1,2\}$;\newline $\alpha\in\{0.1,1,10,100\}$ & degree 2;\newline $\alpha=0.1$\\\addlinespace
+Random Forest & \texttt{n\_estimators} $\in\{100,200\}$;\newline \texttt{max\_depth} $\in$ \{None, 10, 20\} & 200 trees;\newline depth None\\\bottomrule
+\end{tabularx}}
+
+\section{Results and Analysis}
+\subsection{Results}
+I tested all models on the same 206 test samples (Table~\ref{tab:res}).
+
+\coltab{\captionof{table}{Test-set results. Best value in bold.}\label{tab:res}
+\begin{tabular}{@{}lccc@{}}\toprule
+\textbf{Model} & \textbf{MAE (MPa)} & \textbf{RMSE (MPa)} & $\boldsymbol{R^2}$\\\midrule
+Linear Regression (baseline) & 7.745 & 9.797 & 0.628\\
+Polynomial Ridge & 4.292 & 5.425 & 0.886\\
+Random Forest & \textbf{3.684} & \textbf{5.345} & \textbf{0.889}\\\bottomrule
+\end{tabular}}
+
+The best cross-validation RMSE was 5.793\,MPa for Polynomial Ridge. For Random Forest it was $5.104\pm0.387$\,MPa (average $\pm$ standard deviation over the folds).
+
+\colfig{fig_pred.png}{0.62}{Random Forest: actual vs.\ predicted strength (test set); the red line marks perfect prediction.}{fig:pred}
+\colfig{fig_resid.png}{0.62}{Random Forest residuals (actual $-$ predicted).}{fig:res}
+\colfig{fig_import.png}{0.66}{Random Forest feature importance.}{fig:imp}
+
+\subsection{Analysis}
+\textbf{Model comparison.} Random Forest is best on all three test scores. Compared with Linear Regression, its RMSE is 45.4\% lower and its MAE is 52.4\% lower. But these two models use different features (8 and 10), so the model is not the only reason for this gain. Compared with Polynomial Ridge, its MAE is 14.1\% lower, but the RMSE gap is only 0.08\,MPa. This gap is small compared with the change between folds (0.387\,MPa), and I tested only one split. So Random Forest is not clearly better in RMSE. Both curved models are much better than the baseline. This suggests that the data has non-linear patterns and links between features.
+
+\textbf{Effect of new features.} For Polynomial Ridge, the cross-validation RMSE went down from 7.896\,MPa to 5.793\,MPa after adding the two new features. This is 26.6\% lower. I added both together, so I do not know the effect of each one.
+
+\textbf{Feature importance.} Figure~\ref{fig:imp} shows that the water--cement ratio is the most important feature (about 0.36). Next are Log\_Age (about 0.18) and Age (about 0.17). Fly Ash is the least important. Age and Log\_Age give similar information, so they share the importance. This chart does not show whether a feature raises or lowers strength, and it does not prove cause.
+
+\textbf{Error analysis.} In Figure~\ref{fig:pred}, most points are close to the red line, which means good predictions. Table~\ref{tab:err} shows the biggest errors. In the two worst cases, the real strength was about 44.5\,MPa, but the model predicted about 21\,MPa too high. In the third case, it predicted 17.2\,MPa too low. In Figure~\ref{fig:res}, most errors are around zero. Some large positive errors appear where the prediction is about 40--50\,MPa. Two of the ten biggest errors have the same real and predicted values (55.90 and 40.68\,MPa). These may be repeated samples.
+
+\coltab{\captionof{table}{Five largest Random Forest test errors (MPa).}\label{tab:err}
+\begin{tabular}{@{}ccc@{}}\toprule
+\textbf{Actual} & \textbf{Predicted} & \textbf{Absolute error}\\\midrule
+44.52 & 65.35 & 20.83\\
+44.52 & 65.25 & 20.73\\
+49.80 & 32.62 & 17.18\\
+66.42 & 50.12 & 16.30\\
+55.90 & 40.68 & 15.22\\\bottomrule
+\end{tabular}}
+
+\textbf{Limitations.} I used only one dataset and one 80/20 split. I did not check for duplicates. I tried only a few settings. I did not test the baseline with the new features.
+
+\section{Conclusion}
+The new features and the non-linear models worked well. Random Forest gave the best test results (MAE 3.68\,MPa, RMSE 5.34\,MPa, $R^2=0.889$). Polynomial Ridge had a very close RMSE. Linear Regression with the original features was much weaker. Next, I would check for duplicates, give all models the same features, test many splits and try more settings.
+
+\section*{AI Use Disclosure}
+I used Claude (Anthropic) to write the report text from my notebook outputs and to format it in \LaTeX. AI helped with these parts: all report sections. All results in this report come from my notebook. I am fully responsible for this work.
+
+\begin{thebibliography}{9}\footnotesize
+\bibitem{yeh} I-C.\ Yeh, ``Concrete Compressive Strength,'' UCI Machine Learning Repository, 1998. \url{https://doi.org/10.24432/C5PK67}
+\bibitem{skl} F.~Pedregosa \emph{et al.}, ``Scikit-learn: Machine learning in Python,'' \emph{JMLR}, vol.~12, pp.~2825--2830, 2011.
+\end{thebibliography}
+\end{document}
