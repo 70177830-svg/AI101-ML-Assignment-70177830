@@ -1,0 +1,137 @@
+\documentclass[10pt,twocolumn,a4paper]{article}
+\usepackage[margin=0.6in,top=0.55in,bottom=0.6in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{caption}
+
+\setlength{\columnsep}{0.25in}
+\captionsetup{font=footnotesize,skip=3pt}
+
+\begin{document}
+
+\twocolumn[{%
+\centering
+{\small\textbf{THE UNIVERSITY OF LAHORE}}\par
+{\footnotesize\textbf{DEPARTMENT OF INTELLIGENT SYSTEMS \quad|\quad AI-101 INTRODUCTION TO ARTIFICIAL INTELLIGENCE}}\par\vspace{3pt}
+{\Large\textbf{Task B1: Fake Job Postings Detection}}\par\vspace{3pt}
+{\small\textbf{Eman Khalid} \quad Roll No. \textbf{70177830} $|$ Section \textbf{A}}\par
+{\footnotesize Repository: \url{https://github.com/70177830-svg/AI101-ML-Assignment-70177830} \quad $|$ \quad Instructor: Dr. Muhammad Awais, AI Architect}\par
+\vspace{4pt}
+\hrule
+\vspace{6pt}
+}]
+
+\section{Introduction}
+Online job portals face severe class imbalance and deceptive recruitment advertisements that harvest personal data or solicit advance fees. In this study, we combine word and subword character TF-IDF representations with 13 engineered structural completeness and stylistic metadata features under validation-tuned decision thresholds; Calibrated LinearSVC achieved a test F1 score of \textbf{0.8672} (PR-AUC \textbf{0.9249}), outperforming text-only baselines under severe class skew.
+
+\section{Problem Statement}
+Given a job posting $x$ comprising textual fields (title, company profile, description, requirements, benefits) and structural schema attributes mapped to a hybrid feature vector $\mathbf{x} \in \mathbb{R}^{20013}$, the objective is to learn a binary classifier $f: \mathbf{x} \mapsto y \in \{0, 1\}$, where $y=1$ denotes a fraudulent listing and $y=0$ denotes a legitimate listing. Because positive cases represent only $4.84\%$ of postings, F1 score and Precision--Recall AUC (PR-AUC) serve as primary evaluation metrics rather than raw accuracy.
+
+\section{Dataset Used}
+We use the Employment Scam Aegean Dataset (EMSCAD) sourced from Kaggle (\texttt{shivamb/real-or-fake-fake-jobposting-prediction}) \cite{emscad}, originally compiled by the University of the Aegean from real-world recruitment listings. The raw dataset contains $17,880$ records and $18$ attributes, including text fields, binary indicators (\texttt{telecommuting}, \texttt{has\_company\_logo}, \texttt{has\_questions}), and categorical metadata, with substantial missingness in \texttt{salary\_range} ($15,012$ missing) and \texttt{department} ($11,547$ missing). Preprocessing enforced integer labels, removed exact duplicates, normalized URLs, emails, and numbers into placeholder tokens, and engineered missingness and profile-completeness indicators.
+
+\section{Dataset Statistics}
+Table~\ref{tab:stats} summarizes the cleaned EMSCAD properties and stratified partition counts used across all experiments.
+
+\begin{table}[!h]
+\centering
+\caption{Dataset statistics (EMSCAD, $\text{SEED}=70177830$).}
+\label{tab:stats}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Samples (raw / after cleaning) & $17,880$ (exact duplicates checked) \\
+Features (word / char / structural) & $12,000$ / $8,000$ / $13$ ($20,013$ total) \\
+Target classes & Binary: $0$ (Legitimate), $1$ (Fraudulent) \\
+Class distribution & $17,014$ Legitimate ($95.16\%$) / $866$ Fraud ($4.84\%$) \\
+Highest missingness fields & \texttt{salary\_range} ($83.96\%$), \texttt{department} ($64.58\%$) \\
+Train / validation / test split & $75\%$ / $10\%$ ($1,788$) / $15\%$ ($2,682$) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{Methodology}
+\subsection{Learning Setting}
+This is a supervised imbalanced binary classification task comparing four models: Complement Naive Bayes (sparse multinomial baseline), Calibrated LinearSVC (margin classifier with 3-fold Platt scaling), Balanced Logistic Regression (linear baseline with inverse class weighting), and a soft-voting Hybrid Voting Ensemble. Combined text is encoded via word TF-IDF (1--2 n-grams) and character TF-IDF (\texttt{char\_wb}, 3--5 n-grams) concatenated with 13 scaled structural/stylistic features.
+
+\subsection{Data Split Approach}
+Data is partitioned using stratified sampling with $\text{SEED}=70177830$ into $75\%$ training, $10\%$ validation, and $15\%$ held-out test splits ($2,552$ legitimate, $130$ fraudulent). All TF-IDF vectorizers and \texttt{MinMaxScaler} transformations are fit strictly on the training split to prevent data leakage, and probability thresholds $\tau^*$ are tuned solely on the validation set.
+
+\subsection{Parameter Settings}
+Table~\ref{tab:params} lists the hyperparameter settings and validation-selected decision thresholds for each model.
+
+\begin{table}[!h]
+\centering
+\caption{Hyperparameter settings and validation thresholds.}
+\label{tab:params}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lll}
+\toprule
+\textbf{Model} & \textbf{Configuration / Search} & \textbf{Selected} \\
+\midrule
+ComplementNB & Smoothing $\alpha$, $\tau \in [0,1]$ & $\alpha=0.3$, $\tau^*=0.9930$ \\
+Calibrated LinearSVC & Balanced $C$, 3-fold calib. & $C=0.8$, $\tau^*=0.3701$ \\
+Balanced LogReg & Balanced $C$, max\_iter=1000 & $C=2.0$, $\tau^*=0.7577$ \\
+Hybrid Voting Ensemble & Soft vote weights $[1,2,2]$ & $\tau^*=0.6310$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.96\linewidth]{pr_roc_curves.png}
+\caption{Test Precision--Recall and ROC curves across all four models.}
+\label{fig:curves}
+\end{figure}
+
+\section{Results and Analysis}
+\subsection{Results}
+Table~\ref{tab:results} reports evaluation metrics on the unseen $15\%$ test split ($N=2,682$). \textbf{Calibrated LinearSVC} achieves the highest F1 (\textbf{0.8672}) and PR-AUC (\textbf{0.9249}), while \textbf{Hybrid Voting Ensemble} reaches the highest precision (\textbf{0.8926}).
+
+\begin{table}[!h]
+\centering
+\caption{Test-set results ($N=2,682$). Best values in bold.}
+\label{tab:results}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{ROC-AUC} & \textbf{PR-AUC} \\
+\midrule
+ComplementNB & 0.7281 & 0.6385 & 0.6803 & 0.9538 & 0.7518 \\
+Calibrated LinearSVC & 0.8810 & \textbf{0.8538} & \textbf{0.8672} & 0.9893 & \textbf{0.9249} \\
+Balanced LogReg & 0.8720 & 0.8385 & 0.8549 & \textbf{0.9894} & 0.9134 \\
+Hybrid Voting Ensemble & \textbf{0.8926} & 0.8308 & 0.8606 & 0.9850 & 0.9068 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Analysis}
+Calibrated LinearSVC wins because margin maximization over high-dimensional word and character n-grams combined with calibrated probabilities separates subtle scam phrasing while controlling false alarms ($2,537$ TN, $15$ FP, $19$ FN, $111$ TP; $98.73\%$ accuracy). In our ablation study using Balanced Logistic Regression, adding structural metadata to text-only TF-IDF raised test F1 from \textbf{0.8434} to \textbf{0.8549} and recall from \textbf{0.8077} to \textbf{0.8385}. Top fraud signals include \texttt{accion} ($+3.9983$), \texttt{link} ($+3.3684$), and \texttt{money} ($+2.4938$), whereas \texttt{meta:has\_company\_logo} ($-1.2805$) strongly indicates legitimate postings. Limitations include lack of deep contextual embeddings and external employer verification.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.96\linewidth]{confusion_ablation.png}
+\caption{Calibrated LinearSVC confusion matrix and Text-Only vs. Hybrid ablation.}
+\label{fig:cm_ab}
+\end{figure}
+
+\section{Conclusion}
+Fusing word and character n-grams with structural completeness metadata and validation-tuned thresholds significantly improves imbalanced fake job detection, with Calibrated LinearSVC achieving \textbf{0.8672} F1 and \textbf{0.9249} PR-AUC. Future work can explore domain-pretrained transformer encoders with metadata fusion.
+
+\section*{AI Use Disclosure}
+I used generative AI (Gemini) for assistance with structuring Python pipeline code, formatting tables, and drafting LaTeX sections. The following parts were generated or substantially assisted by AI: notebook boilerplate and report LaTeX layout. I verified this content by executing every cell in Google Colab with $\text{SEED}=70177830$ and cross-checking all metrics, confusion matrix counts, and figures against the saved outputs. All experiments, results, and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\begin{thebibliography}{0}
+\bibitem{emscad} S. Vidros, C. Kolias, G. Kambourakis, and L. Akoglu, ``Automatic detection of online recruitment frauds: Characteristics, methods, and a public dataset,'' \textit{Future Internet}, vol. 9, no. 1, p. 6, 2017.
+\bibitem{sklearn} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, vol. 12, pp. 2825--2830, 2011.
+\end{thebibliography}
+
+\end{document}
