@@ -1,4 +1,4 @@
-Task A1 - Concrete Strength
+Task A2 - Concrete Strength
 I used Claude (Anthropic) to write the report text from my notebook outputs and to format it in LaTeX. AI helped with these parts: all report sections. All results in this report come from my notebook. I am fully responsible for this work.
 
 Task B1 — Fake Job Postings Detection
