@@ -1,5 +1,10 @@
 pandas
 numpy
 matplotlib
+seaborn
 scikit-learn
 xlrd
+torch
+transformers
+datasets
+rouge-score
