@@ -1,0 +1,148 @@
+\documentclass[10pt,twocolumn,a4paper]{article}
+\usepackage[margin=1.4cm, top=1.4cm, bottom=1.4cm]{geometry}
+\usepackage{fontspec}
+\usepackage[english, bidi=basic, provide=*]{babel}
+\babelprovide[import, onchar=ids fonts]{english}
+\babelfont{rm}{Noto Serif}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{titlesec}
+\usepackage{hyperref}
+
+\setlength{\columnsep}{0.55cm}
+\titlespacing*{\section}{0pt}{6pt}{3pt}
+\titlespacing*{\subsection}{0pt}{4pt}{2pt}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+
+
+\begin{document}
+
+\twocolumn[
+\begin{@twocolumnfalse}
+\centering
+{\footnotesize \textbf{THE UNIVERSITY OF LAHORE} $\bullet$ DEPARTMENT OF INTELLIGENT SYSTEMS $\bullet$ AI-101 INTRODUCTION TO ARTIFICIAL INTELLIGENCE}\par\vspace{4pt}
+{\Large \textbf{Task C2: Extreme Abstractive Summarisation of BBC News Articles (XSum)}}\par\vspace{4pt}
+{\normalsize \textbf{Eman Khalid} $|$ Roll No. \textbf{70177830} $|$ Section \textbf{A}}\par\vspace{2pt}
+{\small Repository: \url{https://github.com/70177830-svg/AI101-ML-Assignment-70177830} $|$ Instructor: Dr. Muhammad Awais, AI Architect}\par\vspace{6pt}
+\hrule
+\vspace{8pt}
+\end{@twocolumnfalse}
+]
+
+\section{Introduction}
+Rapidly growing digital news portals require automated summarisation systems to help readers quickly grasp key developments without reading full-length reports. While traditional multi-sentence summarisation tasks often rely on extracting prominent opening sentences, BBC News articles in the XSum benchmark demand extreme abstractive summarisation—generating a concise, single-sentence headline that synthesises core facts from across the entire document [1]. In this study, we compare standard extractive heuristics (Lead-1 and TF-IDF sentence ranking) with a pretrained and domain-adapted t5-small sequence-to-sequence Transformer [2], assessing summary quality via ROUGE-1/2/L scores [3], novel $n$-gram generation rates, and factual hallucination patterns.
+
+\section{Problem Statement}
+Formally, given an input news document $\mathbf{x} = (x_1, \dots, x_S)$, the goal is to learn a mapping $f: \mathbf{x} \mapsto \mathbf{y}$ that produces a single-sentence abstractive summary $\mathbf{y} = (y_1, \dots, y_T)$ by maximizing the conditional probability $P(\mathbf{y} \mid \mathbf{x}) = \prod_{t=1}^{T} P(y_t \mid y_{<t}, \mathbf{x})$. Model effectiveness is evaluated on $1,000$ held-out test articles using ROUGE-1, ROUGE-2, and ROUGE-L F1 metrics, alongside novel unigram and bigram ratios to measure genuine paraphrasing over verbatim copying. Major technical challenges include aggressive length reduction ($\approx 10:1$ compression ratio), input truncation at $512$ subword tokens for longer articles, and extrinsic hallucinations introduced during neural decoding.
+
+\section{Dataset Used}
+We use the BBC News XSum corpus (\texttt{GEM/xsum} / \texttt{EdinburghNLP/xsum}) [1], comprising $204,045$ raw training, $11,332$ validation, and $11,334$ test document--summary pairs. We apply deterministic cleaning to retain articles with $\ge 20$ words and summaries with $\ge 3$ words while removing exact duplicates, yielding $203,603$ training, $11,310$ validation, and $11,315$ test pairs. For reproducible execution on a T4 GPU ($\text{seed}=42$), we sample $15,000$ training, $1,000$ validation, and $1,000$ test pairs with zero overlap across splits.
+
+\section{Dataset Statistics}
+Table~\ref{tab:stats} summarizes the corpus filtering pipeline and length statistics, and Figure~\ref{fig:eda} shows the article and reference summary word distributions. Articles average $372.0$ words (median $295.0$, max $5,793$), whereas reference summaries average $21.1$ words (median $21.0$, max $53$), corresponding to a mean compression ratio of $0.0997$.
+
+\begin{table}[htbp]
+\centering
+\caption{XSum (BBC News) corpus filtering and length statistics.}
+\label{tab:stats}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Pipeline Stage / Property} & \textbf{Count / Value} \\
+\midrule
+Raw train / val / test pairs & $204,045$ / $11,332$ / $11,334$ \\
+Cleaned pool (train / val / test) & $203,603$ / $11,310$ / $11,315$ \\
+Sampled splits ($\text{seed}=42$) & $15,000$ / $1,000$ / $1,000$ \\
+Article len (mean / median / max) & $372.0$ / $295.0$ / $5,793$ w \\
+Summary len (mean / median / max) & $21.1$ / $21.0$ / $53$ w \\
+Mean compression ratio & $0.0997$ ($\approx 10:1$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\columnwidth]{c2_eda.png}
+  \caption{XSum training distributions: (left) BBC article word count (clipped at $1,200$w) and (right) single-sentence summary word count.}
+  \label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+We compare four summarisation approaches: (1) \textbf{Lead-1 Extractive}, selecting the first valid sentence; (2) \textbf{TF-IDF Salience}, extracting the sentence with highest summed TF-IDF weight; (3) \textbf{Pretrained \texttt{t5-small}} (zero-shot with \texttt{"summarize: "} prefix); and (4) \textbf{Fine-Tuned \texttt{t5-small}}, trained on $3,000$ XSum articles with AdamW ($\text{lr}=5\times 10^{-5}$, batch size $16$, gradient clipping $1.0$, max source $512$ tokens, generated length $8$--$36$ tokens, and $\text{no\_repeat\_ngram\_size}=3$).
+
+\subsection{Data Split Approach}
+All extractive heuristics and neural fine-tuning operate exclusively on the training partition. Model evaluation is conducted strictly on the untouched $1,000$-article test split using stemmed \texttt{rouge\_score} F1 metrics.
+
+\subsection{Parameter Settings}
+Table~\ref{tab:params} compares the extractive and neural model configurations.
+
+\begin{table}[htbp]
+\centering
+\caption{Model and decoding configurations for Task C2.}
+\label{tab:params}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Setting} & \textbf{Extractive Baselines} & \textbf{T5-Small Transformer} \\
+\midrule
+Representation & Sentence / TF-IDF & SentencePiece ($32\text{k}$) \\
+Training & None (unsupervised) & AdamW ($\text{lr}=5\times 10^{-5}$, $3\text{k}$) \\
+Input / Output & Full article / 1 sent & $512$ / $8$--$36$ subwords \\
+Decoding & Deterministic select & Greedy vs.\ Beam ($k=4$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+Table~\ref{tab:results} reports ROUGE-1, ROUGE-2, ROUGE-L, and novel $n$-gram rates on the $1,000$-article test split.
+
+\begin{table}[htbp]
+\centering
+\caption{Test-set ROUGE F1 and novel $n$-gram abstractiveness ($n=1,000$).}
+\label{tab:results}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model / Decoding} & \textbf{R-1} & \textbf{R-2} & \textbf{R-L} & \textbf{Nov-2} \\
+\midrule
+Lead-1 Extractive & $16.48$ & $1.54$ & $11.99$ & $0.00\%$ \\
+TF-IDF Top-1 Extractive & $17.14$ & $2.24$ & $11.84$ & --- \\
+T5-Small Zero-Shot (Greedy) & $19.34$ & $2.58$ & $13.85$ & --- \\
+\textbf{T5-Small Fine-Tuned (Greedy)} & $\mathbf{25.16}$ & $\mathbf{5.31}$ & $\mathbf{18.90}$ & --- \\
+T5-Small Fine-Tuned (Beam $k=4$) & $23.46$ & $5.04$ & $17.64$ & $29.55\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\columnwidth]{c2_results.png}
+  \caption{(Left) Test ROUGE-1 and ROUGE-L across baselines and T5-Small variants; (right) ROUGE-L stratified by source article length.}
+  \label{fig:results}
+\end{figure}
+
+\subsection{Analysis}
+\textbf{Extractive vs.\ Abstractive Trade-offs:} Because XSum reference summaries introduce $36.64\%$ novel unigrams and $83.54\%$ novel bigrams not present verbatim in the source, Lead-1 ($16.48$ ROUGE-1, $1.54$ ROUGE-2, $0\%$ novelty) and TF-IDF ($17.14$ ROUGE-1) perform poorly. Domain fine-tuning reduces \texttt{t5-small} training loss from $4.2508$ (step $50$) to $2.0801$ (step $150$), lifting ROUGE-1 from $19.34$ (zero-shot) to $25.16$ (greedy) and generating $29.55\%$ novel bigrams with beam search ($k=4$). Notably, greedy decoding ($25.16$ R-1) outperforms beam search ($23.46$ R-1) on XSum because beam search favors safer, slightly longer boilerplate phrasing that reduces precision against concise single-sentence references.
+
+\textbf{Error Analysis (Length Bands \& Hallucinations):} Across all four article length bands (Figure~\ref{fig:results}, right), fine-tuned T5-Small ($k=4$) consistently outperforms Lead-1: $<200$w ($n=284$: $16.72$ vs.\ $11.47$ R-L), $200$--$400$w ($n=366$: $18.59$ vs.\ $12.42$), $401$--$700$w ($n=230$: $17.73$ vs.\ $12.52$), and $>700$w ($n=120$: $16.72$ vs.\ $10.91$). Qualitative inspection highlights two key failure modes: (1) \textit{extrinsic hallucinations}, e.g., on \texttt{Idx 122} (auto-brewery syndrome acquittal), T5 fabricates \textit{``Prosecutors are seeking to have the case reinstated, citing medical confidentiality laws''} ($0.0$ ROUGE-1); and (2) \textit{web-scrape boilerplate} (\texttt{Idx 424}, \textit{``Media playback is unsupported...''}), where T5 copies a quote rather than synthesizing the NHS pressure theme.
+
+\section{Conclusion}
+We evaluated extractive and neural abstractive summarisation models on the BBC News XSum corpus. Domain fine-tuning of \texttt{t5-small} boosts test ROUGE-1 from $16.48$ (Lead-1) and $19.34$ (zero-shot) to $25.16$, outperforming extractive baselines across every article length band while introducing $29.55\%$ novel bigrams. Future work should incorporate factual consistency reranking (e.g., NLI-based faithfulness filtering) to suppress extrinsic hallucinations.
+
+\section*{AI Use Disclosure}
+I used Google Gemini for generating boilerplate Python code for XSum dataset filtering, TF-IDF and Lead-1 extractive baselines, \texttt{t5-small} fine-tuning and beam-search generation, novel $n$-gram/length-band error analysis, and formatting the two-column LaTeX report. The following parts were generated or substantially assisted by AI: notebook modeling/evaluation cells and initial LaTeX layout drafting. I verified all content by executing every cell end-to-end on a T4 GPU in Google Colab (\texttt{SEED = 42}), inspecting generated summaries and plots, and cross-checking every metric against console outputs. All experiments, results, and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\begin{thebibliography}{9}
+\bibitem{narayan} S. Narayan, S. B. Cohen, and M. Lapata, ``Don't give me the details, just the summary! Topic-aware convolutional neural networks for extreme summarization,'' in \textit{Proc. EMNLP}, pp. 1797--1807, 2018.
+\bibitem{raffel} C. Raffel \textit{et al.}, ``Exploring the limits of transfer learning with a unified text-to-text transformer,'' \textit{JMLR}, vol. 21, no. 140, pp. 1--67, 2020.
+\bibitem{lin} C.-Y. Lin, ``ROUGE: A package for automatic evaluation of summaries,'' in \textit{Text Summarization Branches Out}, pp. 74--81, 2004.
+\end{thebibliography}
+
+\end{document}
