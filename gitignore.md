@@ -1,4 +1,4 @@
-## & Virtual Environments
+## Virtual Environments
 
 pycache/
 *.py[cod]
@@ -17,7 +17,6 @@ pip-delete-this-directory.txt
 .ipynb_checkpoints/
 /.ipynb_checkpoints/
 *.nbconvert.ipynb
-
 
 ## Datasets & Large Raw Files (Tasks A2, B1, C2)
 
@@ -77,7 +76,6 @@ checkpoint-/
 
 ## OS & IDE / Editor Files
 
-
 .DS_Store
 Thumbs.db
 desktop.ini
@@ -85,4 +83,3 @@ desktop.ini
 .idea/
 *.swp
 *.swo
-*~
