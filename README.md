@@ -1,7 +1,7 @@
 # AI101-ML-Assignment-70177830
 
 ## Dataset Links: 
-- A2: 
+- A2: (https://doi.org/10.24432/C5PK67)
 - B1:(https://www.kaggle.com/datasets/shivamb/real-or-fake-fake-jobposting-prediction)
 - C2:(https://huggingface.co/datasets/EdinburghNLP/xsum)
 
@@ -12,11 +12,6 @@
 - B1 Report: (https://github.com/70177830-svg/AI101-ML-Assignment-70177830/blob/main/Fake_Job_Postings/report/B1_report.pdf)
 - C2 Notebook: (https://github.com/70177830-svg/AI101-ML-Assignment-70177830/blob/main/C2_news_summerisation/C2_notebook%20(1).ipynb)
 - C2 Report: (https://github.com/70177830-svg/AI101-ML-Assignment-70177830/blob/main/C2)
-
-
-
-
-
 
 
 ## Task A2: Predicting Concrete Compressive Strength
